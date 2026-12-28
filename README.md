@@ -1,28 +1,83 @@
 # MediFlow
-Healthcare and diagnostic center management system — frontend UI milestone.
+A multi-branch healthcare and diagnostic center management application built for a fictional job assessment.
 
-## UI preview
-Requires Node.js 20.19+ (22+ recommended) and npm.
+## Stack
+React / Vite / raw CSS, Express / Node.js, PostgreSQL (Supabase) with parameterized SQL via `pg`, JWT + bcrypt, Socket.IO. No ORM, Tailwind, Docker or microservices.
+
+## Run locally
+Node.js 20.19+ (22+ recommended). Create a PostgreSQL project in Supabase and follow **[the full Supabase setup guide](docs/SUPABASE_SETUP.md)**. Use the session pooler URI.
+
+```bash
+cd backend
+npm ci
+cp .env.example .env
+# Edit .env with DATABASE_URL, DATABASE_SSL=true, JWT_SECRET and CLIENT_ORIGIN.
+# Set SEED_DEMO=true only for a fresh fictional assessment database.
+npm run db:setup
+npm run dev
+```
+
+In another terminal:
 
 ```bash
 cd frontend
 npm ci
+cp .env.example .env
 npm run dev
 ```
 
-Open the URL printed by Vite and navigate to **/#/ui** (UI gallery). Click any page name to see the design. The gallery is also accessible from the public navigation and dashboard header. The application uses hash routing so the routes work on static hosting without special rewrite rules.
+Open the URL printed by Vite (normally http://localhost:5173). Sign in to use connected pages. The UI gallery at **/#/ui** remains a separate, read-only design preview using static fictional data. It never exposes database records.
+
+API docs: http://localhost:4000/api/docs  
+Database health: http://localhost:4000/api/health
+
+## Fictional demo credentials
+Run setup with `SEED_DEMO=true` on a new assessment database. All demo accounts use password `MediFlowDemo123!`.
+
+| Role | Email |
+|---|---|
+| Admin | admin@mediflow.test |
+| Receptionist | reception@mediflow.test |
+| Doctor | doctor@mediflow.test |
+| Lab technician | lab@mediflow.test |
+| Lab approver | approver@mediflow.test |
+| Patient | patient@mediflow.test |
+| Second patient | patient2@mediflow.test |
+
+These are public demo credentials. **Never use them or any real patient information in a production installation.** Turn off demo seeding after setup. Demo doctor and branch records are seeded deliberately; public registration is patient-only.
+
+## Engineering
+- Database constraints and row locks serialize bookings and financial payments. Duplicate active slots are rejected with HTTP 409. Multi-step writes use a SQL transaction.
+- Protected endpoints enforce role and resource ownership. Patient reports appear only after approval. Queue entries for other patients are anonymized.
+- Socket.IO sends only an authenticated invalidation event, not sensitive information; clients re-fetch role-scoped state on reconnect and every 15 seconds as fallback.
+- Medical records are in a private `mediflow` schema, not the Supabase public Data API. The browser connects to Express only.
+- Important operations write audit events in the same transaction.
+- The workspace endpoint batches role-scoped data for the small assessment dataset. Production should paginate individual resource endpoints, add distributed job delivery, explicit branch access, HTTP-specific limits and security/compliance review.
+
+## Tests
+Use a dedicated **empty** PostgreSQL database with a name ending in `_test`. Do not run against any shared or production database. The suite creates schema and fixtures in that database.
 
 ```bash
-npm run build
-npm run preview
+cd backend
+TEST_DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/mediflow_test npm test
 ```
 
-## Design and structure
-React, JavaScript, Vite, React Router, Lucide icons and raw CSS. No Tailwind or CSS framework. Reusable UI components, grouped page modules and centralized fictional demo data keep the codebase small.
+On Windows PowerShell:
+```powershell
+$env:TEST_DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/mediflow_test"
+npm test
+```
 
-The preview includes public landing/login/registration, dashboard, patient portal, doctors, appointments and booking, patient directory, queue, schedule, consultation, diagnostics, approvals, medical reports, billing, branches, notifications, audit logs and a UI gallery.
+Set `TEST_DATABASE_SSL=true` if using a TLS-enabled test DB. Recreate the disposable test database before rerunning. The suite validates auth, persistence, simultaneous booking, ownership, report approval, transaction-safe payments and queue constraints.
 
-## Current milestone
-UI-only prototype. All records are fictional. Interactions use in-memory React state; refreshing restores sample data. Authentication is simulated, role selection is a preview convenience, and the gallery intentionally exposes all designs. Real authentication, authorization, PostgreSQL, Express API, persistent data, server-side validation, audit logging and Socket.IO synchronization are not implemented yet. Do not use this prototype with real patient information.
+Frontend production build: `cd frontend && npm ci && npm run build`.
 
-Next milestone: integrate the backend and database, replace demo actions with API requests and enforce permissions on the server.
+## Repository
+- `frontend/src/pages`: React screens; `services/api.js`: REST client; `App.jsx`: session, protected navigation and realtime refresh.
+- `backend/src`: Express app, authentication, API routes, PostgreSQL pool and role-scoped workspace.
+- `backend/database/schema.sql`: schema and constraints; `setup.js`: idempotent schema/opt-in fictional fixtures.
+- `backend/tests`: integration tests.
+- [Architecture, business decisions and ERD](docs/ARCHITECTURE.md).
+
+## Limitations
+Assessment MVP only. Doctors and branches have predefined seeded profiles and recurring slots; availability can be switched and affected bookings are cancelled and notified. The application supports in-app notifications, not external messaging; direct payments are recorded manually, not processed by a gateway; refunds, reminders, branch-specific staffing, account recovery, and deployment hardening remain future work. Reports are text-based fictional results. A separately configured Supabase project and hosting are required.

@@ -26,8 +26,20 @@ import {
   DataTable,
   SearchBox,
 } from "../components/UI";
-import { branches, schedules } from "../data/demo";
+const today = () =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+const branchNames = (data) => data.branches.map((b) => b.name);
+const availableSlots = (data, id) =>
+  data.slots.filter((s) => s.doctorId === id).map((s) => s.time);
+const isStaff = (data) =>
+  ["admin", "receptionist", "preview"].includes(data.role);
 export function Doctors({ data }) {
+  const branches = branchNames(data);
   const [q, S] = useState("");
   const [branch, B] = useState("All");
   const [specialty, SP] = useState("All");
@@ -43,9 +55,11 @@ export function Doctors({ data }) {
         title="Doctors"
         subtitle="Find the right specialist and check availability."
       >
-        <LinkButton to="/schedule" secondary>
-          Manage schedule
-        </LinkButton>
+        {["admin", "doctor", "preview"].includes(data.role) && (
+          <LinkButton to="/schedule" secondary>
+            Manage schedule
+          </LinkButton>
+        )}
       </PageTitle>
       <div className="toolbar">
         <SearchBox value={q} onChange={S} placeholder="Search doctors…" />
@@ -90,8 +104,14 @@ export function Doctors({ data }) {
                   <Money value={d.fee} />
                 </strong>
               </span>
-              {d.availability === "Available" ? (
-                <Link className="btn primary" to={"/book?doctor=" + d.id}>
+              {data.role === "doctor" ? null : d.availability ===
+                "Available" ? (
+                <Link
+                  className="btn primary"
+                  to={
+                    "/book?doctor=" + d.id + (data.preview ? "&preview=1" : "")
+                  }
+                >
                   Book <ArrowRight size={15} />
                 </Link>
               ) : (
@@ -108,13 +128,13 @@ export function Doctors({ data }) {
   );
 }
 export function Patients({ data, actions }) {
+  const branches = branchNames(data);
   const [open, O] = useState(false);
   const [selected, S] = useState(null);
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget));
-    actions.addPatient({ ...f, age: Number(f.age) });
-    O(false);
+    if (await actions.addPatient({ ...f, age: Number(f.age) })) O(false);
   }
   return (
     <>
@@ -122,7 +142,9 @@ export function Patients({ data, actions }) {
         title="Patients"
         subtitle="Manage patient profiles across all branches."
       >
-        <AddButton onClick={() => O(true)}>Register patient</AddButton>
+        {isStaff(data) && (
+          <AddButton onClick={() => O(true)}>Register patient</AddButton>
+        )}
       </PageTitle>
       <Panel>
         <FilterTable
@@ -168,7 +190,7 @@ export function Patients({ data, actions }) {
                 ))}
               </select>
             </Field>
-            <button className="btn primary full">Create demo patient</button>
+            <button className="btn primary full">Register patient</button>
           </form>
         </Modal>
       )}
@@ -191,7 +213,11 @@ export function Patients({ data, actions }) {
           </div>
           <h3>Appointment history</h3>
           {data.appointments
-            .filter((a) => a.patient === selected.name)
+            .filter(
+              (a) =>
+                a.patientId === selected.id ||
+                (data.preview && a.patient === selected.name),
+            )
             .map((a) => (
               <div className="list-row" key={a.id}>
                 <span>
@@ -206,12 +232,13 @@ export function Patients({ data, actions }) {
   );
 }
 export function Booking({ data, actions }) {
+  const branches = branchNames(data);
   const params = new URLSearchParams(window.location.hash.split("?")[1]);
   const initial = data.doctors.find((d) => d.id === params.get("doctor"));
   const [branch, B] = useState(initial?.branch || branches[0]);
   const [doctor, D] = useState(initial?.id || "");
-  const [patient, P] = useState(data.patients[0]?.name || "");
-  const [date, DT] = useState("2026-12-28");
+  const [patient, P] = useState(data.patients[0]?.id || "");
+  const [date, DT] = useState(data.preview ? "2026-12-28" : today());
   const [slot, S] = useState("");
   const [error, E] = useState("");
   const nav = useNavigate();
@@ -220,21 +247,24 @@ export function Booking({ data, actions }) {
     (d) => d.branch === branch && d.availability === "Available",
   );
   const taken = (s) =>
-    data.appointments.some(
-      (a) =>
-        a.doctor === doc?.name &&
-        a.date === date &&
-        a.time === s &&
-        !["Cancelled", "No-show"].includes(a.status),
+    data.bookedSlots.some(
+      (a) => a.doctorId === doc?.id && a.date === date && a.time === s,
     );
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     if (!doc || !slot || taken(slot)) {
       E("Choose an available doctor and time slot.");
       return;
     }
-    actions.book({ patient, doctor: doc.name, branch, date, time: slot });
-    nav("/appointments");
+    if (
+      await actions.book({
+        patientId: patient,
+        doctorId: doc.id,
+        date,
+        time: slot,
+      })
+    )
+      nav("/appointments");
   }
   return (
     <>
@@ -252,7 +282,9 @@ export function Booking({ data, actions }) {
                 required
               >
                 {data.patients.map((p) => (
-                  <option key={p.id}>{p.name}</option>
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {p.id}
+                  </option>
                 ))}
               </select>
             </Field>
@@ -290,6 +322,7 @@ export function Booking({ data, actions }) {
             <Field
               label="Appointment date"
               type="date"
+              min={data.preview ? undefined : today()}
               value={date}
               onChange={(e) => {
                 DT(e.target.value);
@@ -300,7 +333,7 @@ export function Booking({ data, actions }) {
           <h3>Available time slots</h3>
           <p className="muted">Select one consultation time.</p>
           <div className="slots">
-            {schedules.map((s) => (
+            {availableSlots(data, doctor).map((s) => (
               <button
                 type="button"
                 disabled={!doc || taken(s)}
@@ -328,7 +361,11 @@ export function Booking({ data, actions }) {
           </div>
           <div className="detail-list">
             <p>
-              Patient <strong>{patient}</strong>
+              Patient{" "}
+              <strong>
+                {data.patients.find((p) => p.id === patient)?.name ||
+                  "Select patient"}
+              </strong>
             </p>
             <p>
               Branch <strong>{branch}</strong>
@@ -349,12 +386,14 @@ export function Booking({ data, actions }) {
               </strong>
             </p>
           </div>
-          <button className="btn primary full" disabled={!doc || !slot}>
+          <button
+            className="btn primary full"
+            disabled={!doc || !slot || !patient || data.busy}
+          >
             Confirm appointment <ArrowRight size={17} />
           </button>
           <p className="muted small">
-            Demo only. Availability is checked locally; server validation will
-            be added later.
+            Availability is verified again by the server when you book.
           </p>
         </Panel>
       </form>
@@ -365,13 +404,16 @@ export function Appointments({ data, actions }) {
   const [item, I] = useState(null);
   const [time, T] = useState("");
   const [error, E] = useState("");
+  const [rescheduleDate, SD] = useState(today());
   return (
     <>
       <PageTitle
         title="Appointments"
         subtitle="Manage bookings, patient check-ins and appointment changes."
       >
-        <LinkButton to="/book">Book appointment</LinkButton>
+        {data.role !== "doctor" && (
+          <LinkButton to="/book">Book appointment</LinkButton>
+        )}
       </PageTitle>
       <Panel>
         <FilterTable
@@ -407,7 +449,7 @@ export function Appointments({ data, actions }) {
               </td>
               <td>
                 <div className="row-actions">
-                  {a.status === "Confirmed" && (
+                  {isStaff(data) && a.status === "Confirmed" && (
                     <button
                       className="text-btn"
                       onClick={() => actions.appointmentStatus(a.id, "Waiting")}
@@ -415,28 +457,30 @@ export function Appointments({ data, actions }) {
                       Check in
                     </button>
                   )}
-                  {["Confirmed", "Waiting"].includes(a.status) && (
-                    <>
-                      <button
-                        className="text-btn"
-                        onClick={() => {
-                          I(a);
-                          T(a.time);
-                          E("");
-                        }}
-                      >
-                        Reschedule
-                      </button>
-                      <button
-                        className="text-btn danger"
-                        onClick={() =>
-                          actions.appointmentStatus(a.id, "Cancelled")
-                        }
-                      >
-                        Cancel
-                      </button>
-                    </>
-                  )}
+                  {data.role !== "doctor" &&
+                    ["Confirmed", "Waiting"].includes(a.status) && (
+                      <>
+                        <button
+                          className="text-btn"
+                          onClick={() => {
+                            I(a);
+                            SD(a.date);
+                            T(a.time);
+                            E("");
+                          }}
+                        >
+                          Reschedule
+                        </button>
+                        <button
+                          className="text-btn danger"
+                          onClick={() =>
+                            actions.appointmentStatus(a.id, "Cancelled")
+                          }
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    )}
                 </div>
               </td>
             </>
@@ -446,14 +490,14 @@ export function Appointments({ data, actions }) {
       {item && (
         <Modal title="Reschedule appointment" onClose={() => I(null)}>
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               if (
                 data.appointments.some(
                   (a) =>
                     a.id !== item.id &&
                     a.doctor === item.doctor &&
-                    a.date === item.date &&
+                    a.date === rescheduleDate &&
                     a.time === time &&
                     !["Cancelled", "No-show"].includes(a.status),
                 )
@@ -461,16 +505,32 @@ export function Appointments({ data, actions }) {
                 E("This slot is already booked.");
                 return;
               }
-              actions.updateAppointment(item.id, { time });
-              I(null);
+              if (
+                await actions.updateAppointment(item.id, {
+                  time,
+                  date: rescheduleDate,
+                })
+              )
+                I(null);
             }}
           >
             <p>
               {item.patient} · {item.doctor}
             </p>
+            <Field
+              label="New date"
+              type="date"
+              min={data.preview ? undefined : today()}
+              value={rescheduleDate}
+              onChange={(e) => SD(e.target.value)}
+            />
             <Field label="New time">
               <select value={time} onChange={(e) => T(e.target.value)}>
-                {schedules.map((s) => (
+                {availableSlots(
+                  data,
+                  item.doctorId ||
+                    data.doctors.find((d) => d.name === item.doctor)?.id,
+                ).map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
@@ -484,11 +544,23 @@ export function Appointments({ data, actions }) {
   );
 }
 export function Queue({ data, actions }) {
-  const [doctor, D] = useState(data.doctors[0].name);
-  const queue = data.appointments
+  const [doctor, D] = useState(
+    data.ownDoctor ||
+      data.appointments[0]?.doctorId ||
+      data.doctors[0]?.id ||
+      "",
+  );
+  const [date, DT] = useState(
+    data.preview ? "2026-12-28" : data.appointments[0]?.date || today(),
+  );
+  const canManage = isStaff(data) || data.role === "doctor";
+  const queue = data.queue
     .filter(
       (a) =>
-        a.doctor === doctor &&
+        (a.doctorId === doctor ||
+          (data.preview &&
+            a.doctor === data.doctors.find((d) => d.id === doctor)?.name)) &&
+        a.date === date &&
         ["Waiting", "In consultation", "Completed", "No-show"].includes(
           a.status,
         ),
@@ -496,6 +568,13 @@ export function Queue({ data, actions }) {
     .sort((a, b) => a.serial - b.serial);
   const now = queue.find((a) => a.status === "In consultation");
   const waiting = queue.filter((a) => a.status === "Waiting");
+  const own = queue.find(
+    (a) => a.own && ["Waiting", "In consultation"].includes(a.status),
+  );
+  const ahead = own
+    ? waiting.filter((a) => a.serial < own.serial).length +
+      (now && !now.own ? 1 : 0)
+    : null;
   return (
     <>
       <PageTitle
@@ -503,17 +582,27 @@ export function Queue({ data, actions }) {
         subtitle="Monitor current serials and consultation progress."
       >
         <span className="badge green">
-          <i /> Demo queue
+          <i /> {data.preview ? "Preview" : "Live queue"}
         </span>
       </PageTitle>
       <div className="toolbar">
         <Field label="Doctor">
           <select value={doctor} onChange={(e) => D(e.target.value)}>
-            {data.doctors.map((d) => (
-              <option key={d.id}>{d.name}</option>
-            ))}
+            {data.doctors
+              .filter((d) => !data.ownDoctor || data.ownDoctor === d.id)
+              .map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
           </select>
         </Field>
+        <Field
+          label="Queue date"
+          type="date"
+          value={date}
+          onChange={(e) => DT(e.target.value)}
+        />
       </div>
       <div className="queue-hero medical-pattern">
         <div>
@@ -534,19 +623,26 @@ export function Queue({ data, actions }) {
           <p>{waiting[0]?.patient || "No waiting patients"}</p>
         </div>
       </div>
+      {!canManage && own && (
+        <div className="notice">
+          Your serial: {own.serial} · {ahead} patient(s) ahead · {own.status}
+        </div>
+      )}
       <Panel
-        title="Queue controls"
-        subtitle="Local demonstration — real-time backend integration is pending."
+        title={canManage ? "Queue controls" : "Queue progress"}
+        subtitle="Updates automatically. Other patients are anonymous in the patient portal."
         action={
-          <button
-            className="btn primary"
-            disabled={!!now || !waiting.length}
-            onClick={() =>
-              actions.appointmentStatus(waiting[0].id, "In consultation")
-            }
-          >
-            <Play size={16} /> Call next
-          </button>
+          canManage && (
+            <button
+              className="btn primary"
+              disabled={!!now || !waiting.length}
+              onClick={() =>
+                actions.appointmentStatus(waiting[0].id, "In consultation")
+              }
+            >
+              <Play size={16} /> Call next
+            </button>
+          )
         }
       >
         <DataTable
@@ -565,14 +661,14 @@ export function Queue({ data, actions }) {
                 <Badge value={a.status} />
               </td>
               <td>
-                {a.status === "In consultation" ? (
+                {canManage && a.status === "In consultation" ? (
                   <button
                     className="text-btn"
                     onClick={() => actions.appointmentStatus(a.id, "Completed")}
                   >
                     Complete
                   </button>
-                ) : a.status === "Waiting" ? (
+                ) : canManage && a.status === "Waiting" ? (
                   <button
                     className="text-btn danger"
                     onClick={() => actions.appointmentStatus(a.id, "No-show")}
@@ -589,9 +685,16 @@ export function Queue({ data, actions }) {
   );
 }
 export function Schedule({ data, actions }) {
-  const [doctor, D] = useState(data.doctors[0].id);
-  const [date, DT] = useState("2026-12-28");
+  const [doctor, D] = useState(data.ownDoctor || data.doctors[0]?.id || "");
+  const [date, DT] = useState(data.preview ? "2026-12-28" : today());
   const doc = data.doctors.find((d) => d.id === doctor);
+  if (!doc)
+    return (
+      <PageTitle
+        title="Doctor schedule"
+        subtitle="No doctor profile available."
+      />
+    );
   return (
     <>
       <PageTitle
@@ -602,11 +705,13 @@ export function Schedule({ data, actions }) {
         <Panel title="Availability">
           <Field label="Doctor">
             <select value={doctor} onChange={(e) => D(e.target.value)}>
-              {data.doctors.map((d) => (
-                <option value={d.id} key={d.id}>
-                  {d.name}
-                </option>
-              ))}
+              {data.doctors
+                .filter((d) => !data.ownDoctor || d.id === data.ownDoctor)
+                .map((d) => (
+                  <option value={d.id} key={d.id}>
+                    {d.name}
+                  </option>
+                ))}
             </select>
           </Field>
           <Field
@@ -623,7 +728,12 @@ export function Schedule({ data, actions }) {
           </div>
           <button
             className="btn secondary full"
-            onClick={() => actions.toggleDoctor(doc.id)}
+            onClick={() =>
+              actions.toggleDoctor(
+                doc.id,
+                doc.availability === "Available" ? "On leave" : "Available",
+              )
+            }
           >
             {doc.availability === "Available"
               ? "Mark unavailable"
@@ -632,13 +742,9 @@ export function Schedule({ data, actions }) {
         </Panel>
         <Panel title="Consultation slots" subtitle={date}>
           <div className="slots">
-            {schedules.map((s) => {
-              const booked = data.appointments.some(
-                (a) =>
-                  a.doctor === doc.name &&
-                  a.date === date &&
-                  a.time === s &&
-                  !["Cancelled", "No-show"].includes(a.status),
+            {availableSlots(data, doctor).map((s) => {
+              const booked = data.bookedSlots.some(
+                (a) => a.doctorId === doc.id && a.date === date && a.time === s,
               );
               return (
                 <div key={s} className={"slot " + (booked ? "booked" : "")}>
@@ -655,7 +761,7 @@ export function Schedule({ data, actions }) {
 }
 export function Consultation({ data, actions }) {
   const [id, I] = useState(data.appointments[0]?.id || "");
-  const [notes, N] = useState("");
+  const [notes, N] = useState(data.appointments[0]?.notes || "");
   const [test, T] = useState("");
   const a = data.appointments.find((a) => a.id === id);
   return (
@@ -671,7 +777,10 @@ export function Consultation({ data, actions }) {
               value={id}
               onChange={(e) => {
                 I(e.target.value);
-                N("");
+                N(
+                  data.appointments.find((a) => a.id === e.target.value)
+                    ?.notes || "",
+                );
               }}
             >
               {data.appointments.map((a) => (
@@ -689,7 +798,7 @@ export function Consultation({ data, actions }) {
               </p>
               <Badge value={a.status} />
               <form
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
                   actions.saveNote(a.id, notes);
                 }}
@@ -700,38 +809,36 @@ export function Consultation({ data, actions }) {
                     value={notes}
                     onChange={(e) => N(e.target.value)}
                     rows="5"
-                    placeholder="Demo notes only"
+                    placeholder="Fictional notes only"
                   />
                 </Field>
-                <button className="btn primary">Save demo notes</button>
+                <button className="btn primary">Save notes</button>
               </form>
             </>
           )}
         </Panel>
         <Panel title="Diagnostic request">
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               if (a && test) {
-                actions.addDiagnostic({
-                  patient: a.patient,
-                  branch: a.branch,
-                  test,
-                });
-                T("");
+                if (
+                  await actions.addDiagnostic({
+                    appointmentId: a.id,
+                    testId: test,
+                  })
+                )
+                  T("");
               }
             }}
           >
             <Field label="Select test">
               <select required value={test} onChange={(e) => T(e.target.value)}>
                 <option value="">Choose a test</option>
-                {[
-                  "Complete Blood Count (CBC)",
-                  "Lipid Profile",
-                  "Urine R/E",
-                  "Fasting Blood Sugar",
-                ].map((t) => (
-                  <option key={t}>{t}</option>
+                {data.tests.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
                 ))}
               </select>
             </Field>
@@ -740,7 +847,7 @@ export function Consultation({ data, actions }) {
             </button>
           </form>
           <div className="notice">
-            Requests are added to the laboratory demo worklist.
+            Requests are added to the laboratory worklist.
           </div>
         </Panel>
       </div>

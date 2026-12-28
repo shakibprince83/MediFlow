@@ -47,8 +47,15 @@ export function Dashboard({ data }) {
         </div>
         <div className="date-card">
           <CalendarDays size={22} />
-          <strong>28 Dec 2026</strong>
-          <small>Monday · Demo date</small>
+          <strong>
+            {new Date().toLocaleDateString("en-GB", {
+              timeZone: "Asia/Dhaka",
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })}
+          </strong>
+          <small>Bangladesh time</small>
         </div>
       </section>
       <div className="stats-grid">
@@ -62,7 +69,7 @@ export function Dashboard({ data }) {
           icon={CalendarDays}
           label="Appointments"
           value={appointments.length}
-          detail="Current demo records"
+          detail="Current records"
           tone="blue"
         />
         <Stat
@@ -78,30 +85,32 @@ export function Dashboard({ data }) {
           value={
             "৳" + invoices.reduce((s, i) => s + i.paid, 0).toLocaleString()
           }
-          detail="Demo collection"
+          detail="Collected payments"
           tone="green"
         />
       </div>
       <div className="dashboard-grid">
-        <Panel title="Appointments by branch" subtitle="Current demo bookings">
+        <Panel title="Appointments by branch" subtitle="Current bookings">
           <div className="bar-chart">
-            {["Dhanmondi", "Gulshan", "Uttara"].map((b) => {
-              const n = appointments.filter((a) => a.branch === b).length;
-              return (
-                <div className="bar-row" key={b}>
-                  <span>{b}</span>
-                  <div className="bar-track">
-                    <i
-                      style={{
-                        width:
-                          (n / Math.max(appointments.length, 1)) * 100 + "%",
-                      }}
-                    />
+            {data.branches
+              .map((branch) => branch.name)
+              .map((b) => {
+                const n = appointments.filter((a) => a.branch === b).length;
+                return (
+                  <div className="bar-row" key={b}>
+                    <span>{b}</span>
+                    <div className="bar-track">
+                      <i
+                        style={{
+                          width:
+                            (n / Math.max(appointments.length, 1)) * 100 + "%",
+                        }}
+                      />
+                    </div>
+                    <strong>{n}</strong>
                   </div>
-                  <strong>{n}</strong>
-                </div>
-              );
-            })}
+                );
+              })}
           </div>
           <MiniLink to="/branches">View branches</MiniLink>
         </Panel>
@@ -118,7 +127,9 @@ export function Dashboard({ data }) {
               ),
             )}
           </div>
-          <MiniLink to="/diagnostics">Manage diagnostics</MiniLink>
+          {data.role !== "receptionist" && (
+            <MiniLink to="/diagnostics">Manage diagnostics</MiniLink>
+          )}
         </Panel>
       </div>
       <Panel
@@ -148,7 +159,9 @@ export function Dashboard({ data }) {
   );
 }
 export function PatientPortal({ data }) {
-  const a = data.appointments[0];
+  const a = data.appointments.find((a) =>
+    ["Confirmed", "Waiting", "In consultation"].includes(a.status),
+  );
   return (
     <>
       <PageTitle
@@ -159,7 +172,7 @@ export function PatientPortal({ data }) {
       </PageTitle>
       <section className="welcome medical-pattern">
         <div>
-          <h2>Welcome, Nusrat.</h2>
+          <h2>Welcome, {data.user?.name || "Nusrat"}.</h2>
           <p>Plan your next visit or view updates from your care team.</p>
         </div>
         <span className="stat-icon teal">
@@ -183,11 +196,7 @@ export function PatientPortal({ data }) {
         <Stat
           icon={FileText}
           label="Approved reports"
-          value={
-            data.diagnostics.filter(
-              (d) => d.status === "Approved" && d.patient === "Nusrat Jahan",
-            ).length
-          }
+          value={data.diagnostics.filter((d) => d.status === "Approved").length}
           detail="Your available results"
           tone="green"
         />
@@ -249,8 +258,8 @@ export function Gallery() {
         subtitle="Choose any page to preview the design. No login required."
       />
       <div className="notice">
-        <strong>Frontend prototype:</strong> All records are fictional. Actions
-        demonstrate local UI behavior only and are not connected to a backend.
+        <strong>Design preview:</strong> These links show isolated fictional
+        sample records. Sign in to use the connected application.
       </div>
       <div className="gallery-toolbar">
         <SearchBox
@@ -262,7 +271,15 @@ export function Gallery() {
       </div>
       <div className="gallery-grid">
         {pages.map(({ icon: Icon, ...p }) => (
-          <Link to={p.path} className="gallery-card" key={p.path}>
+          <Link
+            to={
+              ["/", "/login", "/register"].includes(p.path)
+                ? p.path
+                : p.path + "?preview=1"
+            }
+            className="gallery-card"
+            key={p.path}
+          >
             <span className="stat-icon teal">
               <Icon size={22} />
             </span>

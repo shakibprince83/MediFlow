@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Routes,
   Route,
@@ -7,10 +7,19 @@ import {
   useLocation,
   Navigate,
 } from "react-router-dom";
-import { Bell, Menu, X, ChevronRight, PanelsTopLeft } from "lucide-react";
+import {
+  Bell,
+  Menu,
+  X,
+  ChevronRight,
+  PanelsTopLeft,
+  LogOut,
+} from "lucide-react";
 import { Brand } from "./components/UI";
 import { navigation } from "./data/navigation";
 import * as demo from "./data/demo";
+import { request, socketURL } from "./services/api";
+import { io } from "socket.io-client";
 import { Home, Auth } from "./pages/Public";
 import { Dashboard, PatientPortal, Gallery } from "./pages/Overview";
 import {
@@ -50,8 +59,91 @@ const pages = {
   "/notifications": Notifications,
   "/audit": Audit,
 };
-const uid = () => crypto.randomUUID();
-function Layout({ children, unread }) {
+const permissions = {
+  admin: [
+    "/dashboard",
+    "/appointments",
+    "/book",
+    "/queue",
+    "/patients",
+    "/doctors",
+    "/schedule",
+    "/diagnostics",
+    "/billing",
+    "/branches",
+    "/audit",
+    "/notifications",
+  ],
+  receptionist: [
+    "/dashboard",
+    "/appointments",
+    "/book",
+    "/queue",
+    "/patients",
+    "/doctors",
+    "/billing",
+    "/branches",
+    "/notifications",
+  ],
+  doctor: [
+    "/appointments",
+    "/queue",
+    "/patients",
+    "/doctors",
+    "/schedule",
+    "/consultation",
+    "/reports",
+    "/notifications",
+  ],
+  patient: [
+    "/patient",
+    "/appointments",
+    "/book",
+    "/queue",
+    "/doctors",
+    "/reports",
+    "/billing",
+    "/notifications",
+  ],
+  lab: ["/diagnostics", "/reports", "/notifications"],
+  approver: ["/approvals", "/reports", "/notifications"],
+};
+const homeFor = (role) => permissions[role]?.[0] || "/login";
+const demoData = {
+  ...demo,
+  role: "preview",
+  preview: true,
+  branches: demo.branches.map((name) => ({ name })),
+  tests: [...new Set(demo.diagnostics.map((d) => d.test))].map((name, i) => ({
+    id: "TEST-" + (i + 1),
+    name,
+  })),
+  slots: demo.doctors.flatMap((d) =>
+    demo.schedules.map((time) => ({ doctorId: d.id, time })),
+  ),
+  bookedSlots: demo.appointments.map((a) => ({
+    doctorId: demo.doctors.find((d) => d.name === a.doctor)?.id,
+    date: a.date,
+    time: a.time,
+  })),
+  queue: demo.appointments,
+  notifications: demo.initialNotifications,
+  audit: [
+    {
+      id: "initial",
+      time: "28 Dec 2026",
+      action: "Preview",
+      reference: "UI gallery",
+      actor: "Preview",
+    },
+  ],
+};
+function Layout({ children, unread, user, preview, logout }) {
+  const allowed = preview
+    ? navigation
+    : navigation.filter(
+        (n) => n.path === "/ui" || permissions[user?.role]?.includes(n.path),
+      );
   const location = useLocation();
   const [open, O] = useState(false);
   useEffect(() => {
@@ -80,15 +172,15 @@ function Layout({ children, unread }) {
           </button>
         </div>
         <nav aria-label="Main navigation">
-          {[...new Set(navigation.map((n) => n.group))].map((g) => (
+          {[...new Set(allowed.map((n) => n.group))].map((g) => (
             <div className="nav-group" key={g}>
               <span>{g}</span>
-              {navigation
+              {allowed
                 .filter((n) => n.group === g)
                 .map(({ path, name, icon: Icon }) => (
                   <NavLink
                     key={path}
-                    to={path}
+                    to={preview && path !== "/ui" ? path + "?preview=1" : path}
                     className={({ isActive }) =>
                       "side-link " + (isActive ? "active" : "")
                     }
@@ -103,8 +195,8 @@ function Layout({ children, unread }) {
         <div className="sidebar-foot">
           <span className="avatar">MF</span>
           <div>
-            <strong>Demo workspace</strong>
-            <small>Fictional data</small>
+            <strong>{preview ? "UI preview" : user?.name || "MediFlow"}</strong>
+            <small>{preview ? "Fictional sample data" : user?.role}</small>
           </div>
         </div>
       </aside>
@@ -134,9 +226,19 @@ function Layout({ children, unread }) {
               <Bell size={21} />
               {unread > 0 && <i />}
             </Link>
-            <Link to="/login" className="avatar" aria-label="Sign in demo">
-              MF
-            </Link>
+            {user ? (
+              <button
+                className="icon-btn"
+                onClick={logout}
+                aria-label="Sign out"
+              >
+                <LogOut size={18} />
+              </button>
+            ) : (
+              <Link to="/login" className="avatar" aria-label="Sign in">
+                MF
+              </Link>
+            )}
           </div>
         </header>
         <main className="main-content">{children}</main>
@@ -145,214 +247,252 @@ function Layout({ children, unread }) {
   );
 }
 export default function App() {
-  const [data, setData] = useState(() => ({
-    doctors: demo.doctors,
-    patients: demo.patients,
-    appointments: demo.appointments,
-    diagnostics: demo.diagnostics,
-    invoices: demo.invoices,
-    notifications: demo.initialNotifications,
-    audit: [
-      {
-        id: "initial",
-        time: "28 Dec 2026 09:00",
-        action: "Demo initialized",
-        reference: "UI preview",
-      },
-    ],
-  }));
+  const location = useLocation();
+  const [token, setToken] = useState(
+    () => sessionStorage.getItem("mediflow_token") || "",
+  );
+  const [user, setUser] = useState(null);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
   const [toast, ST] = useState("");
+  const [busy, setBusy] = useState(false);
+  const working = useRef(false),
+    sequence = useRef(0);
+  const logout = () => {
+    sessionStorage.removeItem("mediflow_token");
+    setToken("");
+    setUser(null);
+    setData(null);
+    setError("");
+  };
+  const session = (result) => {
+    sessionStorage.setItem("mediflow_token", result.token);
+    setUser(result.user);
+    setData(null);
+    setToken(result.token);
+    setError("");
+  };
+  const refresh = async (t = token) => {
+    const seq = ++sequence.current;
+    try {
+      const fresh = await request("/workspace", { token: t });
+      if (seq === sequence.current) {
+        setData(fresh);
+        setError("");
+      }
+      return true;
+    } catch (e) {
+      if (seq === sequence.current) {
+        if (e.status === 401) logout();
+        else setError(e.message);
+      }
+      return false;
+    }
+  };
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    request("/auth/me", { token })
+      .then((u) => {
+        if (active) {
+          setUser(u);
+          refresh(token);
+        }
+      })
+      .catch((e) => {
+        if (active) {
+          if (e.status === 401) logout();
+          else setError(e.message);
+        }
+      });
+    const socket = io(socketURL, { auth: { token }, reconnection: true });
+    const invalidate = () => {
+      if (active) refresh(token);
+    };
+    socket.on("connect", invalidate);
+    socket.on("workspace:changed", invalidate);
+    const interval = setInterval(invalidate, 15000);
+    return () => {
+      active = false;
+      ++sequence.current;
+      socket.disconnect();
+      clearInterval(interval);
+    };
+  }, [token]);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => ST(""), 3500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => ST(""), 5000);
+    return () => clearTimeout(timer);
   }, [toast]);
-  const update = (key, fn, action, ref, notification) => {
-    setData((d) => ({
-      ...d,
-      [key]: fn(d[key]),
-      audit: [
-        {
-          id: uid(),
-          time: new Date().toLocaleString(),
-          action,
-          reference: ref,
-        },
-        ...d.audit,
-      ],
-      ...(notification
-        ? {
-            notifications: [
-              {
-                id: uid(),
-                title: notification,
-                description: "A demo operation was completed.",
-                time: "Just now",
-                read: false,
-                link: key === "diagnostics" ? "/reports" : "/appointments",
-              },
-              ...d.notifications,
-            ],
-          }
-        : {}),
-    }));
-    ST(action + " (demo)");
+  const preview = new URLSearchParams(location.search).get("preview") === "1";
+  const mutate = async (path, method, body, label) => {
+    if (preview) {
+      ST("UI preview only. Sign in to save changes.");
+      return false;
+    }
+    if (working.current) return false;
+    working.current = true;
+    setBusy(true);
+    try {
+      await request(path, { token, method, body });
+      await refresh(token);
+      ST(label);
+      return true;
+    } catch (e) {
+      if (e.status === 401) logout();
+      ST(e.message);
+      return false;
+    } finally {
+      working.current = false;
+      setBusy(false);
+    }
   };
   const actions = {
-    addPatient: (p) =>
-      update(
-        "patients",
-        (rows) => [
-          ...rows,
-          { ...p, id: "P-" + uid().slice(0, 6), lastVisit: "—" },
-        ],
-        "Patient registered",
-        p.name,
-      ),
-    book: (a) =>
-      update(
-        "appointments",
-        (rows) => [
-          ...rows,
-          {
-            ...a,
-            id: "A-" + uid().slice(0, 6),
-            status: "Confirmed",
-            serial:
-              Math.max(
-                0,
-                ...rows
-                  .filter((r) => r.doctor === a.doctor && r.date === a.date)
-                  .map((r) => r.serial),
-              ) + 1,
-          },
-        ],
-        "Appointment booked",
-        a.patient,
-        "Appointment confirmed",
-      ),
+    addPatient: (p) => mutate("/patients", "POST", p, "Patient registered"),
+    book: (a) => mutate("/appointments", "POST", a, "Appointment booked"),
     appointmentStatus: (id, status) =>
-      update(
-        "appointments",
-        (rows) => rows.map((r) => (r.id === id ? { ...r, status } : r)),
-        "Appointment " + status.toLowerCase(),
-        id,
+      mutate(
+        "/appointments/" + id + "/status",
+        "PATCH",
+        { status },
+        "Appointment updated",
       ),
-    updateAppointment: (id, patch) =>
-      update(
-        "appointments",
-        (rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+    updateAppointment: (id, p) =>
+      mutate(
+        "/appointments/" + id + "/reschedule",
+        "PATCH",
+        p,
         "Appointment rescheduled",
-        id,
-        "Appointment schedule updated",
       ),
-    toggleDoctor: (id) =>
-      update(
-        "doctors",
-        (rows) =>
-          rows.map((r) =>
-            r.id === id
-              ? {
-                  ...r,
-                  availability:
-                    r.availability === "Available" ? "On leave" : "Available",
-                }
-              : r,
-          ),
+    toggleDoctor: (id, availability) =>
+      mutate(
+        "/doctors/" + id + "/availability",
+        "PATCH",
+        { availability },
         "Doctor availability updated",
-        id,
       ),
     saveNote: (id, notes) =>
-      update(
-        "appointments",
-        (rows) => rows.map((r) => (r.id === id ? { ...r, notes } : r)),
-        "Consultation note saved",
-        id,
+      mutate(
+        "/appointments/" + id + "/notes",
+        "PATCH",
+        { notes },
+        "Consultation notes saved",
       ),
     addDiagnostic: (d) =>
-      update(
-        "diagnostics",
-        (rows) => [
-          ...rows,
-          {
-            ...d,
-            id: "T-" + uid().slice(0, 6),
-            status: "Requested",
-            result: "",
-            date: "28 Dec 2026",
-          },
-        ],
-        "Diagnostic request created",
-        d.patient,
-      ),
+      mutate("/diagnostics", "POST", d, "Diagnostic request created"),
     testStatus: (id, status, result) =>
-      update(
-        "diagnostics",
-        (rows) =>
-          rows.map((r) =>
-            r.id === id
-              ? { ...r, status, ...(result !== undefined ? { result } : {}) }
-              : r,
-          ),
-        "Diagnostic " + status.toLowerCase(),
-        id,
-        status === "Approved" ? "Diagnostic report approved" : null,
+      mutate(
+        "/diagnostics/" + id + "/status",
+        "PATCH",
+        { status, result },
+        "Diagnostic updated",
       ),
     pay: (id, amount) =>
-      update(
-        "invoices",
-        (rows) =>
-          rows.map((r) =>
-            r.id === id &&
-            amount > 0 &&
-            amount <= r.amount - r.discount - r.paid
-              ? { ...r, paid: r.paid + amount }
-              : r,
-          ),
+      mutate(
+        "/invoices/" + id + "/payments",
+        "POST",
+        { amount },
         "Payment recorded",
-        id,
       ),
-    addInvoice: (i) =>
-      update(
-        "invoices",
-        (rows) => [...rows, { ...i, id: "INV-" + uid().slice(0, 6) }],
-        "Invoice created",
-        i.patient,
-      ),
+    addInvoice: (i) => mutate("/invoices", "POST", i, "Invoice created"),
     read: (id) =>
-      setData((d) => ({
-        ...d,
-        notifications: d.notifications.map((n) =>
-          n.id === id ? { ...n, read: true } : n,
-        ),
-      })),
+      mutate(
+        "/notifications/" + id + "/read",
+        "PATCH",
+        {},
+        "Notification read",
+      ),
     readAll: () =>
-      setData((d) => ({
-        ...d,
-        notifications: d.notifications.map((n) => ({ ...n, read: true })),
-      })),
+      mutate("/notifications/read-all", "PATCH", {}, "Notifications read"),
   };
-  const unread = data.notifications.filter((n) => !n.read).length;
+  const liveData = data
+    ? { ...data, user, role: user?.role, preview: false, busy }
+    : null;
+  const pageElement = (path, Page) => {
+    if (path === "/ui")
+      return (
+        <Layout unread={0} user={user} preview={!user} logout={logout}>
+          <Gallery />
+        </Layout>
+      );
+    if (preview)
+      return (
+        <Layout unread={0} preview logout={logout}>
+          <div className="notice">
+            Design preview — records are fictional and changes are not saved.{" "}
+            <Link to="/login">Sign in to use MediFlow.</Link>
+          </div>
+          <Page data={demoData} actions={actions} />
+        </Layout>
+      );
+    if (!token) return <Navigate to="/login" replace />;
+    if (error && !liveData)
+      return (
+        <div className="panel" style={{ margin: 30 }}>
+          <h1>Unable to connect</h1>
+          <p>{error}</p>
+          <button className="btn primary" onClick={() => refresh()}>
+            Retry
+          </button>{" "}
+          <button className="btn secondary" onClick={logout}>
+            Sign out
+          </button>
+        </div>
+      );
+    if (!user || !liveData)
+      return (
+        <div className="panel" style={{ margin: 30 }}>
+          Loading MediFlow…
+        </div>
+      );
+    if (!permissions[user.role]?.includes(path))
+      return <Navigate to={homeFor(user.role)} replace />;
+    return (
+      <Layout
+        unread={liveData.notifications.filter((n) => !n.read).length}
+        user={user}
+        logout={logout}
+      >
+        {error && <div className="error">{error}</div>}
+        <Page key={user.id + path} data={liveData} actions={actions} />
+      </Layout>
+    );
+  };
   return (
     <>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Auth key="login" />} />
-        <Route path="/register" element={<Auth register key="register" />} />
+        <Route
+          path="/login"
+          element={
+            user ? (
+              <Navigate to={homeFor(user.role)} replace />
+            ) : (
+              <Auth key="login" onSession={session} />
+            )
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            user ? (
+              <Navigate to={homeFor(user.role)} replace />
+            ) : (
+              <Auth register key="register" onSession={session} />
+            )
+          }
+        />
         {Object.entries(pages).map(([path, Page]) => (
-          <Route
-            key={path}
-            path={path}
-            element={
-              <Layout unread={unread}>
-                <Page data={data} actions={actions} />
-              </Layout>
-            }
-          />
+          <Route key={path} path={path} element={pageElement(path, Page)} />
         ))}
         <Route path="*" element={<Navigate to="/ui" replace />} />
       </Routes>
-      {toast && (
+      {busy && (
+        <div className="toast" role="status">
+          Saving…
+        </div>
+      )}
+      {toast && !busy && (
         <div className="toast" role="status">
           {toast}
         </div>

@@ -26,7 +26,8 @@ import {
   Stat,
   DataTable,
 } from "../components/UI";
-import { branches } from "../data/demo";
+const isStaff = (data) =>
+  ["admin", "receptionist", "preview"].includes(data.role);
 export function Diagnostics({ data, actions }) {
   const [selected, S] = useState(null);
   const [note, N] = useState("");
@@ -36,7 +37,9 @@ export function Diagnostics({ data, actions }) {
         title="Diagnostics"
         subtitle="Track samples from collection to report approval."
       >
-        <LinkButton to="/consultation">Request test</LinkButton>
+        {data.role === "preview" && (
+          <LinkButton to="/consultation">Request test</LinkButton>
+        )}
       </PageTitle>
       <div className="stats-grid three">
         <Stat
@@ -92,21 +95,21 @@ export function Diagnostics({ data, actions }) {
                 <Badge value={d.status} />
               </td>
               <td>
-                {d.status === "Requested" ? (
+                {data.role !== "admin" && d.status === "Requested" ? (
                   <button
                     className="text-btn"
                     onClick={() => actions.testStatus(d.id, "Sample collected")}
                   >
                     Collect sample
                   </button>
-                ) : d.status === "Sample collected" ? (
+                ) : data.role !== "admin" && d.status === "Sample collected" ? (
                   <button
                     className="text-btn"
                     onClick={() => actions.testStatus(d.id, "Processing")}
                   >
                     Start processing
                   </button>
-                ) : d.status === "Processing" ? (
+                ) : data.role !== "admin" && d.status === "Processing" ? (
                   <button
                     className="text-btn"
                     onClick={() => {
@@ -116,13 +119,12 @@ export function Diagnostics({ data, actions }) {
                   >
                     Enter result
                   </button>
-                ) : (
-                  <Link
-                    className="text-btn"
-                    to={d.status === "Approved" ? "/reports" : "/approvals"}
-                  >
-                    View
+                ) : data.role !== "admin" && d.status === "Approved" ? (
+                  <Link className="text-btn" to="/reports">
+                    View report
                   </Link>
+                ) : (
+                  <span className="muted">—</span>
                 )}
               </td>
             </>
@@ -132,10 +134,12 @@ export function Diagnostics({ data, actions }) {
       {selected && (
         <Modal title="Enter diagnostic result" onClose={() => S(null)}>
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              actions.testStatus(selected.id, "Pending approval", note);
-              S(null);
+              if (
+                await actions.testStatus(selected.id, "Pending approval", note)
+              )
+                S(null);
             }}
           >
             <p>
@@ -196,12 +200,13 @@ export function Approvals({ data, actions }) {
           <div className="notice">
             {selected.result || "No result entered."}
           </div>
-          <p className="muted">Demo approval only. No real clinical data.</p>
+          <p className="muted">
+            Fictional results only. Approval is recorded in PostgreSQL.
+          </p>
           <button
             className="btn primary full"
-            onClick={() => {
-              actions.testStatus(selected.id, "Approved");
-              S(null);
+            onClick={async () => {
+              if (await actions.testStatus(selected.id, "Approved")) S(null);
             }}
           >
             Approve report
@@ -318,7 +323,9 @@ export function Billing({ data, actions }) {
         title="Billing and payments"
         subtitle="Manage consultation fees, diagnostic charges and outstanding balances."
       >
-        <AddButton onClick={() => C(true)}>Create invoice</AddButton>
+        {isStaff(data) && (
+          <AddButton onClick={() => C(true)}>Create invoice</AddButton>
+        )}
       </PageTitle>
       <div className="stats-grid three">
         <Stat
@@ -380,7 +387,7 @@ export function Billing({ data, actions }) {
               <td>
                 <button
                   className="text-btn"
-                  disabled={balance(i) === 0}
+                  disabled={balance(i) === 0 || !isStaff(data)}
                   onClick={() => {
                     S(i);
                     A("");
@@ -396,11 +403,10 @@ export function Billing({ data, actions }) {
       {selected && (
         <Modal title="Record payment" onClose={() => S(null)}>
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               if (Number(amount) > 0 && Number(amount) <= balance(selected)) {
-                actions.pay(selected.id, Number(amount));
-                S(null);
+                if (await actions.pay(selected.id, Number(amount))) S(null);
               }
             }}
           >
@@ -419,14 +425,14 @@ export function Billing({ data, actions }) {
               value={amount}
               onChange={(e) => A(e.target.value)}
             />
-            <button className="btn primary full">Save demo payment</button>
+            <button className="btn primary full">Save payment</button>
           </form>
         </Modal>
       )}
       {create && (
         <Modal title="Create invoice" onClose={() => C(false)}>
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               const f = Object.fromEntries(new FormData(e.currentTarget));
               if (Number(f.discount) > Number(f.amount)) {
@@ -436,19 +442,23 @@ export function Billing({ data, actions }) {
                 e.currentTarget.elements.discount.reportValidity();
                 return;
               }
-              actions.addInvoice({
-                ...f,
-                amount: Number(f.amount),
-                discount: Number(f.discount),
-                paid: 0,
-              });
-              C(false);
+              if (
+                await actions.addInvoice({
+                  ...f,
+                  amount: Number(f.amount),
+                  discount: Number(f.discount),
+                  paid: 0,
+                })
+              )
+                C(false);
             }}
           >
             <Field label="Patient">
-              <select name="patient">
+              <select name="patientId">
                 {data.patients.map((p) => (
-                  <option key={p.id}>{p.name}</option>
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {p.id}
+                  </option>
                 ))}
               </select>
             </Field>
@@ -469,7 +479,7 @@ export function Billing({ data, actions }) {
               defaultValue="0"
               onChange={(e) => e.target.setCustomValidity("")}
             />
-            <button className="btn primary full">Create demo invoice</button>
+            <button className="btn primary full">Create invoice</button>
           </form>
         </Modal>
       )}
@@ -477,6 +487,7 @@ export function Billing({ data, actions }) {
   );
 }
 export function Branches({ data }) {
+  const branches = data.branches.map((b) => b.name);
   return (
     <>
       <PageTitle
@@ -566,10 +577,7 @@ export function Audit({ data }) {
         title="Audit logs"
         subtitle="Monitor key changes made during this UI session."
       />
-      <div className="notice">
-        Local demo activity only. Server-side immutable audit logging will be
-        implemented with the backend.
-      </div>
+      <div className="notice">Critical activity is recorded on the server.</div>
       <Panel>
         <FilterTable
           items={data.audit}
@@ -579,7 +587,7 @@ export function Audit({ data }) {
               <td>{a.time}</td>
               <td>{a.action}</td>
               <td>{a.reference}</td>
-              <td>Demo operator</td>
+              <td>{a.actor}</td>
             </>
           )}
         />

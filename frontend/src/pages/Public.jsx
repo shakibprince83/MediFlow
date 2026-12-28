@@ -1,3 +1,4 @@
+import { request } from "../services/api";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -137,20 +138,30 @@ export function Home() {
     </div>
   );
 }
-export function Auth({ register = false }) {
+export function Auth({ register = false, onSession }) {
   const navigate = useNavigate();
   const [show, setShow] = useState(false);
-  const [role, setRole] = useState("Patient");
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
-    if (register) {
-      setMessage(
-        "Demo registration complete. No account or credentials have been stored.",
+    if (busy) return;
+    const f = Object.fromEntries(new FormData(e.currentTarget));
+    if (register) f.age = Number(f.age);
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await request(
+        register ? "/auth/register" : "/auth/login",
+        { method: "POST", body: f },
       );
-      return;
+      onSession(result);
+      navigate(result.user.role === "patient" ? "/patient" : "/dashboard");
+    } catch (e) {
+      setMessage(e.message);
+    } finally {
+      setBusy(false);
     }
-    navigate(role === "Patient" ? "/patient" : "/dashboard");
   }
   return (
     <div className="auth-page">
@@ -193,22 +204,28 @@ export function Auth({ register = false }) {
               : "Sign in to your MediFlow workspace."}
           </p>
           <div className="notice">
-            UI preview only. Use fictional details; authentication is not
-            connected.
+            Assessment environment. Use only fictional patient details.
           </div>
           <form onSubmit={submit}>
             {register && (
               <>
-                <Field label="Full name" placeholder="Your full name" />
+                <Field
+                  label="Full name"
+                  name="name"
+                  placeholder="Your full name"
+                />
                 <Field
                   label="Phone number"
+                  name="phone"
                   type="tel"
                   placeholder="01XXXXXXXXX"
                 />
+                <Field label="Age" name="age" type="number" min="0" max="120" />
               </>
             )}
             <Field
               label="Email address"
+              name="email"
               type="email"
               placeholder="demo@example.com"
             />
@@ -216,9 +233,11 @@ export function Auth({ register = false }) {
               <div className="password">
                 <input
                   required
+                  name="password"
+                  aria-label="Password"
                   type={show ? "text" : "password"}
-                  minLength={6}
-                  placeholder="At least 6 characters"
+                  minLength={8}
+                  placeholder="At least 8 characters"
                 />
                 <button
                   type="button"
@@ -230,24 +249,8 @@ export function Auth({ register = false }) {
                 </button>
               </div>
             </Field>
-            {!register && (
-              <Field label="Preview as role">
-                <select value={role} onChange={(e) => setRole(e.target.value)}>
-                  {[
-                    "Patient",
-                    "Admin",
-                    "Doctor",
-                    "Receptionist",
-                    "Lab Technician",
-                    "Lab Approver",
-                  ].map((r) => (
-                    <option key={r}>{r}</option>
-                  ))}
-                </select>
-              </Field>
-            )}
-            <button className="btn primary full">
-              {register ? "Create account" : "Sign in to preview"}{" "}
+            <button className="btn primary full" disabled={busy}>
+              {busy ? "Please wait…" : register ? "Create account" : "Sign in"}{" "}
               <ArrowRight size={16} />
             </button>
           </form>
