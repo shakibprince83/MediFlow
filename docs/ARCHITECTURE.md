@@ -4,7 +4,7 @@
 Booking conflicts and unclear queues have direct patient impact. Prioritize exclusive appointment booking, transparent queue progress, diagnostic status transitions, controlled report approval and patient ownership. Keep finance recording and branch reporting simple, without a payment gateway.
 
 ## Architecture
-React front end -> Express REST API and authenticated Socket.IO invalidation -> PostgreSQL via pg connection pool. One backend process and one centralized database simplify the assessment. Frontend sees only role-scoped data; no database credentials. The design gallery is isolated.
+React front end -> Express REST API and authenticated Socket.IO invalidation -> PostgreSQL via pg connection pool. One backend process and one centralized database simplify the assessment. Frontend sees only role-scoped data; no database credentials.
 
 ## ERD
 ```mermaid

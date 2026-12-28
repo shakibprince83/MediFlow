@@ -12,16 +12,15 @@ import {
   Menu,
   X,
   ChevronRight,
-  PanelsTopLeft,
   LogOut,
 } from "lucide-react";
 import { Brand } from "./components/UI";
+import ThemeToggle from "./components/ThemeToggle";
 import { navigation } from "./data/navigation";
-import * as demo from "./data/demo";
 import { request, socketURL } from "./services/api";
 import { io } from "socket.io-client";
 import { Home, Auth } from "./pages/Public";
-import { Dashboard, PatientPortal, Gallery } from "./pages/Overview";
+import { Dashboard, PatientPortal } from "./pages/Overview";
 import {
   Doctors,
   Patients,
@@ -43,7 +42,6 @@ import {
 const pages = {
   "/dashboard": Dashboard,
   "/patient": PatientPortal,
-  "/ui": Gallery,
   "/doctors": Doctors,
   "/patients": Patients,
   "/book": Booking,
@@ -109,41 +107,8 @@ const permissions = {
   approver: ["/approvals", "/reports", "/notifications"],
 };
 const homeFor = (role) => permissions[role]?.[0] || "/login";
-const demoData = {
-  ...demo,
-  role: "preview",
-  preview: true,
-  branches: demo.branches.map((name) => ({ name })),
-  tests: [...new Set(demo.diagnostics.map((d) => d.test))].map((name, i) => ({
-    id: "TEST-" + (i + 1),
-    name,
-  })),
-  slots: demo.doctors.flatMap((d) =>
-    demo.schedules.map((time) => ({ doctorId: d.id, time })),
-  ),
-  bookedSlots: demo.appointments.map((a) => ({
-    doctorId: demo.doctors.find((d) => d.name === a.doctor)?.id,
-    date: a.date,
-    time: a.time,
-  })),
-  queue: demo.appointments,
-  notifications: demo.initialNotifications,
-  audit: [
-    {
-      id: "initial",
-      time: "28 Dec 2026",
-      action: "Preview",
-      reference: "UI gallery",
-      actor: "Preview",
-    },
-  ],
-};
-function Layout({ children, unread, user, preview, logout }) {
-  const allowed = preview
-    ? navigation
-    : navigation.filter(
-        (n) => n.path === "/ui" || permissions[user?.role]?.includes(n.path),
-      );
+function Layout({ children, unread, user, logout }) {
+  const allowed = navigation.filter((n) => permissions[user?.role]?.includes(n.path));
   const location = useLocation();
   const [open, O] = useState(false);
   useEffect(() => {
@@ -180,7 +145,7 @@ function Layout({ children, unread, user, preview, logout }) {
                 .map(({ path, name, icon: Icon }) => (
                   <NavLink
                     key={path}
-                    to={preview && path !== "/ui" ? path + "?preview=1" : path}
+                    to={path}
                     className={({ isActive }) =>
                       "side-link " + (isActive ? "active" : "")
                     }
@@ -195,8 +160,8 @@ function Layout({ children, unread, user, preview, logout }) {
         <div className="sidebar-foot">
           <span className="avatar">MF</span>
           <div>
-            <strong>{preview ? "UI preview" : user?.name || "MediFlow"}</strong>
-            <small>{preview ? "Fictional sample data" : user?.role}</small>
+            <strong>{user?.name || "MediFlow"}</strong>
+            <small>{user?.role}</small>
           </div>
         </div>
       </aside>
@@ -215,9 +180,7 @@ function Layout({ children, unread, user, preview, logout }) {
             <strong>{active?.name || "Overview"}</strong>
           </div>
           <div className="top-actions">
-            <Link to="/ui" className="btn secondary gallery-shortcut">
-              <PanelsTopLeft size={16} /> UI gallery
-            </Link>
+            <ThemeToggle />
             <Link
               className="icon-btn notification-link"
               to="/notifications"
@@ -324,12 +287,7 @@ export default function App() {
     const timer = setTimeout(() => ST(""), 5000);
     return () => clearTimeout(timer);
   }, [toast]);
-  const preview = new URLSearchParams(location.search).get("preview") === "1";
   const mutate = async (path, method, body, label) => {
-    if (preview) {
-      ST("UI preview only. Sign in to save changes.");
-      return false;
-    }
     if (working.current) return false;
     working.current = true;
     setBusy(true);
@@ -406,26 +364,10 @@ export default function App() {
       mutate("/notifications/read-all", "PATCH", {}, "Notifications read"),
   };
   const liveData = data
-    ? { ...data, user, role: user?.role, preview: false, busy }
+    ? { ...data, user, role: user?.role, busy }
     : null;
   const pageElement = (path, Page) => {
-    if (path === "/ui")
-      return (
-        <Layout unread={0} user={user} preview={!user} logout={logout}>
-          <Gallery />
-        </Layout>
-      );
-    if (preview)
-      return (
-        <Layout unread={0} preview logout={logout}>
-          <div className="notice">
-            Design preview — records are fictional and changes are not saved.{" "}
-            <Link to="/login">Sign in to use MediFlow.</Link>
-          </div>
-          <Page data={demoData} actions={actions} />
-        </Layout>
-      );
-    if (!token) return <Navigate to="/login" replace />;
+    if (!token) return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
     if (error && !liveData)
       return (
         <div className="panel" style={{ margin: 30 }}>
@@ -485,7 +427,7 @@ export default function App() {
         {Object.entries(pages).map(([path, Page]) => (
           <Route key={path} path={path} element={pageElement(path, Page)} />
         ))}
-        <Route path="*" element={<Navigate to="/ui" replace />} />
+        <Route path="*" element={<Navigate to={user ? homeFor(user.role) : "/"} replace />} />
       </Routes>
       {busy && (
         <div className="toast" role="status">

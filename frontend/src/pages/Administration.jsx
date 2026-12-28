@@ -21,13 +21,12 @@ import {
   Field,
   Modal,
   AddButton,
-  LinkButton,
   Money,
   Stat,
   DataTable,
 } from "../components/UI";
 const isStaff = (data) =>
-  ["admin", "receptionist", "preview"].includes(data.role);
+  ["admin", "receptionist"].includes(data.role);
 export function Diagnostics({ data, actions }) {
   const [selected, S] = useState(null);
   const [note, N] = useState("");
@@ -36,11 +35,7 @@ export function Diagnostics({ data, actions }) {
       <PageTitle
         title="Diagnostics"
         subtitle="Track samples from collection to report approval."
-      >
-        {data.role === "preview" && (
-          <LinkButton to="/consultation">Request test</LinkButton>
-        )}
-      </PageTitle>
+      />
       <div className="stats-grid three">
         <Stat
           icon={FlaskConical}

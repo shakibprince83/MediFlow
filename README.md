@@ -26,7 +26,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Open the URL printed by Vite (normally http://localhost:5173). Sign in to use connected pages. The UI gallery at **/#/ui** remains a separate, read-only design preview using static fictional data. It never exposes database records.
+Open the URL printed by Vite (normally http://localhost:5173). Sign in to use connected pages. Use the sun or moon button to switch themes. Your preference is saved in your browser.
 
 API docs: http://localhost:4000/api/docs  
 Database health: http://localhost:4000/api/health

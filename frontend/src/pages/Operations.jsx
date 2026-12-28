@@ -37,7 +37,7 @@ const branchNames = (data) => data.branches.map((b) => b.name);
 const availableSlots = (data, id) =>
   data.slots.filter((s) => s.doctorId === id).map((s) => s.time);
 const isStaff = (data) =>
-  ["admin", "receptionist", "preview"].includes(data.role);
+  ["admin", "receptionist"].includes(data.role);
 export function Doctors({ data }) {
   const branches = branchNames(data);
   const [q, S] = useState("");
@@ -55,7 +55,7 @@ export function Doctors({ data }) {
         title="Doctors"
         subtitle="Find the right specialist and check availability."
       >
-        {["admin", "doctor", "preview"].includes(data.role) && (
+        {["admin", "doctor"].includes(data.role) && (
           <LinkButton to="/schedule" secondary>
             Manage schedule
           </LinkButton>
@@ -109,7 +109,7 @@ export function Doctors({ data }) {
                 <Link
                   className="btn primary"
                   to={
-                    "/book?doctor=" + d.id + (data.preview ? "&preview=1" : "")
+                    "/book?doctor=" + d.id
                   }
                 >
                   Book <ArrowRight size={15} />
@@ -214,9 +214,7 @@ export function Patients({ data, actions }) {
           <h3>Appointment history</h3>
           {data.appointments
             .filter(
-              (a) =>
-                a.patientId === selected.id ||
-                (data.preview && a.patient === selected.name),
+              (a) => a.patientId === selected.id,
             )
             .map((a) => (
               <div className="list-row" key={a.id}>
@@ -238,7 +236,7 @@ export function Booking({ data, actions }) {
   const [branch, B] = useState(initial?.branch || branches[0]);
   const [doctor, D] = useState(initial?.id || "");
   const [patient, P] = useState(data.patients[0]?.id || "");
-  const [date, DT] = useState(data.preview ? "2026-12-28" : today());
+  const [date, DT] = useState(today());
   const [slot, S] = useState("");
   const [error, E] = useState("");
   const nav = useNavigate();
@@ -322,7 +320,7 @@ export function Booking({ data, actions }) {
             <Field
               label="Appointment date"
               type="date"
-              min={data.preview ? undefined : today()}
+              min={today()}
               value={date}
               onChange={(e) => {
                 DT(e.target.value);
@@ -520,7 +518,7 @@ export function Appointments({ data, actions }) {
             <Field
               label="New date"
               type="date"
-              min={data.preview ? undefined : today()}
+              min={today()}
               value={rescheduleDate}
               onChange={(e) => SD(e.target.value)}
             />
@@ -551,15 +549,13 @@ export function Queue({ data, actions }) {
       "",
   );
   const [date, DT] = useState(
-    data.preview ? "2026-12-28" : data.appointments[0]?.date || today(),
+    data.appointments[0]?.date || today(),
   );
   const canManage = isStaff(data) || data.role === "doctor";
   const queue = data.queue
     .filter(
       (a) =>
-        (a.doctorId === doctor ||
-          (data.preview &&
-            a.doctor === data.doctors.find((d) => d.id === doctor)?.name)) &&
+        a.doctorId === doctor &&
         a.date === date &&
         ["Waiting", "In consultation", "Completed", "No-show"].includes(
           a.status,
@@ -582,7 +578,7 @@ export function Queue({ data, actions }) {
         subtitle="Monitor current serials and consultation progress."
       >
         <span className="badge green">
-          <i /> {data.preview ? "Preview" : "Live queue"}
+          <i /> Live queue
         </span>
       </PageTitle>
       <div className="toolbar">
@@ -686,7 +682,7 @@ export function Queue({ data, actions }) {
 }
 export function Schedule({ data, actions }) {
   const [doctor, D] = useState(data.ownDoctor || data.doctors[0]?.id || "");
-  const [date, DT] = useState(data.preview ? "2026-12-28" : today());
+  const [date, DT] = useState(today());
   const doc = data.doctors.find((d) => d.id === doctor);
   if (!doc)
     return (

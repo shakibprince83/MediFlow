@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import {
   Users,
@@ -6,7 +6,6 @@ import {
   Clock,
   FlaskConical,
   CreditCard,
-  ArrowUpRight,
   Activity,
   CheckCircle2,
   Stethoscope,
@@ -24,9 +23,7 @@ import {
   MiniLink,
   Money,
   Person,
-  SearchBox,
 } from "../components/UI";
-import { navigation, publicPages } from "../data/navigation";
 export function Dashboard({ data }) {
   const { appointments, patients, diagnostics, invoices } = data;
   return (
@@ -238,60 +235,6 @@ export function PatientPortal({ data }) {
           </div>
         </Panel>
       </div>
-    </>
-  );
-}
-export function Gallery() {
-  const [query, setQuery] = useState("");
-  let pages = [
-    ...publicPages,
-    ...navigation.filter((n) => n.path != "/ui"),
-  ].filter(
-    (p) =>
-      p.name.toLowerCase().includes(query.toLowerCase()) ||
-      p.description.toLowerCase().includes(query.toLowerCase()),
-  );
-  return (
-    <>
-      <PageTitle
-        title="UI gallery"
-        subtitle="Choose any page to preview the design. No login required."
-      />
-      <div className="notice">
-        <strong>Design preview:</strong> These links show isolated fictional
-        sample records. Sign in to use the connected application.
-      </div>
-      <div className="gallery-toolbar">
-        <SearchBox
-          value={query}
-          onChange={setQuery}
-          placeholder="Search page designs…"
-        />
-        <span className="muted">{pages.length} page designs</span>
-      </div>
-      <div className="gallery-grid">
-        {pages.map(({ icon: Icon, ...p }) => (
-          <Link
-            to={
-              ["/", "/login", "/register"].includes(p.path)
-                ? p.path
-                : p.path + "?preview=1"
-            }
-            className="gallery-card"
-            key={p.path}
-          >
-            <span className="stat-icon teal">
-              <Icon size={22} />
-            </span>
-            <div>
-              <h3>{p.name}</h3>
-              <p>{p.description}</p>
-            </div>
-            <ArrowUpRight size={19} />
-          </Link>
-        ))}
-      </div>
-      {!pages.length && <p>No matching pages.</p>}
     </>
   );
 }

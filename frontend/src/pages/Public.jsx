@@ -1,6 +1,7 @@
+import ThemeToggle from "../components/ThemeToggle";
 import { request } from "../services/api";
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   Activity,
   ArrowRight,
@@ -21,9 +22,7 @@ export function Home() {
       <nav className="public-nav">
         <Brand />
         <div>
-          <Link to="/ui" className="nav-link">
-            UI gallery
-          </Link>
+          <ThemeToggle />
           <Link to="/login" className="btn secondary">
             Sign in
           </Link>
@@ -45,13 +44,12 @@ export function Home() {
             </p>
             <div className="hero-actions">
               <LinkButton to="/book">Book an appointment</LinkButton>
-              <LinkButton to="/ui" secondary>
-                Explore the UI
+              <LinkButton to="/login" secondary>
+                Sign in
               </LinkButton>
             </div>
             <div className="trust">
-              <ShieldCheck size={19} /> Fictional healthcare platform · UI
-              demonstration
+              <ShieldCheck size={19} /> Fictional healthcare platform
             </div>
           </div>
           <div className="hero-visual">
@@ -133,13 +131,14 @@ export function Home() {
       <footer className="public-footer">
         <Brand />
         <p>2026 MediFlow · All records shown are fictional.</p>
-        <Link to="/ui">Open UI gallery</Link>
+
       </footer>
     </div>
   );
 }
 export function Auth({ register = false, onSession }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -156,7 +155,9 @@ export function Auth({ register = false, onSession }) {
         { method: "POST", body: f },
       );
       onSession(result);
-      navigate(result.user.role === "patient" ? "/patient" : "/dashboard");
+      const home = ({ patient: "/patient", doctor: "/appointments", lab: "/diagnostics", approver: "/approvals" })[result.user.role] || "/dashboard";
+      const destination = location.state?.from;
+      navigate(typeof destination === "string" && destination.startsWith("/") && !destination.startsWith("//") ? destination : home, { replace: true });
     } catch (e) {
       setMessage(e.message);
     } finally {
@@ -188,9 +189,6 @@ export function Auth({ register = false, onSession }) {
             </span>
           </div>
         </div>
-        <Link to="/ui">
-          View all page designs <ArrowRight size={16} />
-        </Link>
       </section>
       <main className="auth-main">
         <Link to="/" className="back-link">
@@ -265,9 +263,7 @@ export function Auth({ register = false, onSession }) {
               {register ? "Sign in" : "Create an account"}
             </Link>
           </p>
-          <Link className="mini-link" to="/ui">
-            Browse all page designs <ArrowRight size={16} />
-          </Link>
+          <div className="auth-theme-toggle"><ThemeToggle /></div>
         </div>
       </main>
     </div>

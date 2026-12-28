@@ -1,0 +1,282 @@
+/* Theme colors for the shared layouts and controls. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e2f0f3;
+  --muted: #a7bec5;
+  --line: #344951;
+  --white: #17272e;
+  --bg: #101c23;
+  --teal: #087a70;
+  --teal-dark: #83ded1;
+  --shadow: 0 4px 18px #00000030;
+  color: var(--ink);
+  background: var(--bg);
+}
+.theme-toggle { flex-shrink: 0; }
+.auth-theme-toggle { margin-top: 16px; }
+:where([data-theme="dark"]) .medical-pattern {
+  background-color: #173530;
+  background-image: radial-gradient(circle at 85% 20%, #215047 0, transparent 33%),
+    linear-gradient(90deg, #ffffff0d 1px, transparent 1px),
+    linear-gradient(#ffffff0d 1px, transparent 1px);
+}
+:where([data-theme="dark"]) .medical-pattern:after { color: #74b7a629; }
+
+:where([data-theme="dark"]) .brand-icon {
+  color: #ffffff
+}
+:where([data-theme="dark"]) .primary {
+  color: #ffffff
+}
+:where([data-theme="dark"]) .secondary {
+  background: #17272e;
+  border-color: #344951;
+  color: #c0d4d7
+}
+:where([data-theme="dark"]) .secondary:hover:not(:disabled) {
+  background: #17272e
+}
+:where([data-theme="dark"]) .icon-btn {
+  background: #17272e;
+  color: #c6d7db
+}
+:where([data-theme="dark"]) .icon-btn:hover {
+  background: #17272e
+}
+:where([data-theme="dark"]) .danger {
+  color: #daced1
+}
+:where([data-theme="dark"]) .medical-pattern {
+  background-color: #2a383e;
+  background-image:
+    radial-gradient(circle at 85% 20%, #27363d 0, transparent 33%),
+    linear-gradient(90deg, #ffffff5e 1px, transparent 1px),
+    linear-gradient(#ffffff5e 1px, transparent 1px)
+}
+:where([data-theme="dark"]) .eyebrow {
+  color: #bcd7d8
+}
+:where([data-theme="dark"]) .notice {
+  background: #17272e;
+  border: 1px solid #344951;
+  color: #c1d6d7
+}
+:where([data-theme="dark"]) .error {
+  background: #2e373e;
+  color: #d6ccd0
+}
+:where([data-theme="dark"]) .toast {
+  color: #ffffff
+}
+:where([data-theme="dark"]) .sidebar {
+  background: #17272e
+}
+:where([data-theme="dark"]) .nav-group > span {
+  color: #bbccd0
+}
+:where([data-theme="dark"]) .side-link {
+  color: #c6d7db
+}
+:where([data-theme="dark"]) .side-link:hover {
+  background: #17272e
+}
+:where([data-theme="dark"]) .side-link.active {
+  color: #bbd5d7;
+  background: #2a383e
+}
+:where([data-theme="dark"]) .notification-link i {
+  border: 2px solid #344951
+}
+:where([data-theme="dark"]) .avatar {
+  background: #29373e;
+  color: #bdd7d8
+}
+:where([data-theme="dark"]) .panel,
+:where([data-theme="dark"]) .stat,
+:where([data-theme="dark"]) .gallery-card,
+:where([data-theme="dark"]) .feature {
+  background: #17272e
+}
+:where([data-theme="dark"]) .welcome {
+  border: 1px solid #344951
+}
+:where([data-theme="dark"]) .welcome p {
+  color: #c3d7d8
+}
+:where([data-theme="dark"]) .date-card {
+  border: 1px solid #344951
+}
+:where([data-theme="dark"]) .stat-icon {
+  color: #9ec8c7;
+  background: #2a383e
+}
+:where([data-theme="dark"]) .stat-icon.blue {
+  background: #2b3740;
+  color: #c1d7e5
+}
+:where([data-theme="dark"]) .stat-icon.green {
+  background: #2b383e;
+  color: #c0dad4
+}
+:where([data-theme="dark"]) .stat-icon.amber {
+  background: #2e383c;
+  color: #cec2a8
+}
+:where([data-theme="dark"]) .bar-track {
+  background: #17272e
+}
+:where([data-theme="dark"]) .worklist > div,
+:where([data-theme="dark"]) .list-row,
+:where([data-theme="dark"]) .detail-list p {
+  border-bottom: 1px solid #344951
+}
+:where([data-theme="dark"]) th {
+  background: #17272e;
+  color: #b2c5c9
+}
+:where([data-theme="dark"]) td {
+  border-bottom: 1px solid #344951
+}
+:where([data-theme="dark"]) .badge {
+  background: #2b3740;
+  color: #c1d5e1
+}
+:where([data-theme="dark"]) .badge.green {
+  background: #2a383d;
+  color: #c0dad4
+}
+:where([data-theme="dark"]) .badge.red {
+  background: #2d363d;
+  color: #d7cfd2
+}
+:where([data-theme="dark"]) .badge.amber {
+  background: #2e373b;
+  color: #c8bfa9
+}
+:where([data-theme="dark"]) .badge.blue {
+  background: #2b3740;
+  color: #c2d5e3
+}
+:where([data-theme="dark"]) .search {
+  color: #b7cbcf;
+  border: 1px solid #344951;
+  background: #17272e
+}
+:where([data-theme="dark"]) input,
+:where([data-theme="dark"]) select,
+:where([data-theme="dark"]) textarea {
+  border: 1px solid #344951;
+  background: #17272e
+}
+:where([data-theme="dark"]) input::placeholder,
+:where([data-theme="dark"]) textarea::placeholder {
+  color: #bdcdd0
+}
+:where([data-theme="dark"]) .field > span {
+  color: #c3d4d8
+}
+:where([data-theme="dark"]) .modal {
+  background: #17272e
+}
+:where([data-theme="dark"]) .gallery-card:hover,
+:where([data-theme="dark"]) .feature:hover {
+  border-color: #344951
+}
+:where([data-theme="dark"]) .doctor-avatar {
+  background: #2a373e;
+  color: #a5cbca
+}
+:where([data-theme="dark"]) .slot {
+  border: 1px solid #344951;
+  background: #17272e
+}
+:where([data-theme="dark"]) .slot.selected {
+  background: #2a383e;
+  color: #bad5d6
+}
+:where([data-theme="dark"]) .slot.booked,
+:where([data-theme="dark"]) .slot:disabled {
+  background: #17272e;
+  color: #b7c8cb
+}
+:where([data-theme="dark"]) .summary-icon {
+  background: #2b383e
+}
+:where([data-theme="dark"]) .queue-hero {
+  border: 1px solid #344951
+}
+:where([data-theme="dark"]) .queue-hero > div {
+  border-right: 1px solid #344951
+}
+:where([data-theme="dark"]) .queue-hero > div > span {
+  color: #c2d8d9
+}
+:where([data-theme="dark"]) .queue-hero strong {
+  color: #bbd6d7
+}
+:where([data-theme="dark"]) .queue-hero p {
+  color: #c3d7d8
+}
+:where([data-theme="dark"]) .serial {
+  background: #2a383e;
+  color: #bdd8d9
+}
+:where([data-theme="dark"]) .notification.unread {
+  background: #17272e
+}
+:where([data-theme="dark"]) .report-preview {
+  background: #17272e;
+  border: 1px solid #344951
+}
+:where([data-theme="dark"]) .public-page {
+  background: #17272e
+}
+:where([data-theme="dark"]) .nav-link {
+  color: #c3d5d9
+}
+:where([data-theme="dark"]) .hero {
+  border: 1px solid #344951
+}
+:where([data-theme="dark"]) .hero-copy > p {
+  color: #c5d8d9
+}
+:where([data-theme="dark"]) .trust {
+  color: #afc6c5
+}
+:where([data-theme="dark"]) .medical-emblem {
+  color: #9bccc9;
+  border: 1px solid #344951
+}
+:where([data-theme="dark"]) .float-card {
+  background: #17272e;
+  border: 1px solid #344951
+}
+:where([data-theme="dark"]) .auth-page {
+  background: #17272e
+}
+:where([data-theme="dark"]) .auth-visual p {
+  color: #c3d7d8
+}
+:where([data-theme="dark"]) .auth-benefits span,
+:where([data-theme="dark"]) .auth-visual > a:last-child {
+  color: #c0d7d8
+}
+:where([data-theme="dark"]) .password {
+  border: 1px solid #344951
+}
+
+/* Keep status colors distinct and the medical background readable in dark mode. */
+:where([data-theme="dark"]) .medical-pattern {
+  background-color: #173530;
+  background-image: radial-gradient(circle at 85% 20%, #215047 0, transparent 33%),
+    linear-gradient(90deg, #ffffff0d 1px, transparent 1px),
+    linear-gradient(#ffffff0d 1px, transparent 1px);
+}
+:where([data-theme="dark"]) .badge.green { color: #8fe3b1; background: #17392b; }
+:where([data-theme="dark"]) .badge.red,
+:where([data-theme="dark"]) .error { color: #ffb4b7; background: #40252b; }
+:where([data-theme="dark"]) .badge.amber { color: #ffd38c; background: #3b3020; }
+:where([data-theme="dark"]) .badge.blue { color: #a9caff; background: #23364d; }
+:where([data-theme="dark"]) .danger { color: #ffb4b7; }
+:where([data-theme="dark"]) .side-link.active,
+:where([data-theme="dark"]) .slot.selected { color: #a0e7dc; background: #20453e; }

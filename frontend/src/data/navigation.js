@@ -12,10 +12,6 @@ import {
   ShieldCheck,
   CalendarClock,
   ClipboardList,
-  PanelsTopLeft,
-  Home,
-  LogIn,
-  UserPlus,
   CalendarPlus,
   UserRound,
 } from "lucide-react";
@@ -132,26 +128,5 @@ export const navigation = [
     group: "Patient",
     description: "Patient dashboard and upcoming care",
   },
-  {
-    path: "/ui",
-    name: "UI gallery",
-    icon: PanelsTopLeft,
-    group: "Preview",
-    description: "Open every design from one place",
-  },
-];
-export const publicPages = [
-  {
-    path: "/",
-    name: "Landing page",
-    icon: Home,
-    description: "Public healthcare home page",
-  },
-  { path: "/login", name: "Login", icon: LogIn, description: "Sign in design" },
-  {
-    path: "/register",
-    name: "Registration",
-    icon: UserPlus,
-    description: "Create a patient account",
-  },
+
 ];

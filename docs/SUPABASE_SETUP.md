@@ -85,7 +85,7 @@ Copy `.env.example` to `.env` (PowerShell: `Copy-Item .env.example .env`). Set:
 VITE_API_URL=http://localhost:4000/api
 ```
 
-Then run `npm run dev` and open the printed URL, normally http://localhost:5173. Sign in using credentials in the README. The UI gallery uses local fictional records only.
+Then run `npm run dev` and open the printed URL, normally http://localhost:5173. Sign in using credentials in the README.
 
 ## 6. Review and troubleshoot
 - `password authentication failed`: check database password (not dashboard password), project ref and URL encoding.
