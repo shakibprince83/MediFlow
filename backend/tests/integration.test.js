@@ -235,3 +235,24 @@ test("queue transition and permission rules", async () => {
     200,
   );
 });
+test("assigned doctor checkout updates the patient's last visit and branch", async () => {
+  const denied = await req("/appointments/A-2404/status", "doctor", "PATCH", {
+    status: "Completed",
+  });
+  assert.equal(denied.status, 403);
+
+  const completed = await req("/appointments/A-2402/status", "doctor", "PATCH", {
+    status: "Completed",
+  });
+  assert.equal(completed.status, 200);
+  const { rows } = await pool.query(
+    `SELECT p.branch_id = a.branch_id AS same_branch,
+            p.last_visit = a.visit_date AS same_date, a.status
+     FROM mediflow.appointments a
+     JOIN mediflow.patients p ON p.id=a.patient_id WHERE a.id=$1`,
+    ["A-2402"],
+  );
+  assert.equal(rows[0].status, "Completed");
+  assert.equal(rows[0].same_branch, true);
+  assert.equal(rows[0].same_date, true);
+});

@@ -308,7 +308,7 @@ export default function App() {
         "/appointments/" + id + "/status",
         "PATCH",
         { status },
-        "Appointment updated",
+        status === "Completed" ? "Visit completed" : "Appointment updated",
       ),
     updateAppointment: (id, p) =>
       mutate(

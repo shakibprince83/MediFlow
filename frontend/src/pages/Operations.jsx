@@ -447,6 +447,27 @@ export function Appointments({ data, actions }) {
               </td>
               <td>
                 <div className="row-actions">
+                  {data.role === "doctor" && a.status === "Waiting" && (
+                    <button
+                      className="text-btn"
+                      disabled={data.busy}
+                      onClick={() => actions.appointmentStatus(a.id, "In consultation")}
+                    >
+                      Start consultation
+                    </button>
+                  )}
+                  {data.role === "doctor" && a.status === "In consultation" && (
+                    <button
+                      className="text-btn"
+                      disabled={data.busy}
+                      onClick={() => {
+                        if (window.confirm("Check out this patient and complete the visit?"))
+                          actions.appointmentStatus(a.id, "Completed");
+                      }}
+                    >
+                      Check out patient
+                    </button>
+                  )}
                   {isStaff(data) && a.status === "Confirmed" && (
                     <button
                       className="text-btn"
@@ -660,9 +681,13 @@ export function Queue({ data, actions }) {
                 {canManage && a.status === "In consultation" ? (
                   <button
                     className="text-btn"
-                    onClick={() => actions.appointmentStatus(a.id, "Completed")}
+                    disabled={data.busy}
+                    onClick={() => {
+                      if (data.role !== "doctor" || window.confirm("Check out this patient and complete the visit?"))
+                        actions.appointmentStatus(a.id, "Completed");
+                    }}
                   >
-                    Complete
+                    {data.role === "doctor" ? "Check out patient" : "Complete"}
                   </button>
                 ) : canManage && a.status === "Waiting" ? (
                   <button
@@ -793,6 +818,21 @@ export function Consultation({ data, actions }) {
                 {a.doctor} · {a.date}
               </p>
               <Badge value={a.status} />
+              {a.status === "In consultation" && (
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={data.busy}
+                    onClick={() => {
+                      if (window.confirm("Check out this patient and complete the visit?"))
+                        actions.appointmentStatus(a.id, "Completed");
+                    }}
+                  >
+                    Check out patient
+                  </button>
+                </div>
+              )}
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();

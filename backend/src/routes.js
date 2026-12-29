@@ -203,11 +203,18 @@ export function routes(onChange = () => {}) {
         b.status,
         a.id,
       ]);
-      if (b.status === "Completed")
+      if (b.status === "Completed") {
+        // Keep the profile aligned with the most recent completed visit.
+        // The appointment supplies the branch and date, never the client.
         await c.query(
-          "UPDATE mediflow.patients SET last_visit=$1 WHERE id=$2",
-          [a.visit_date, a.patient_id],
+          `UPDATE mediflow.patients p
+           SET last_visit=a.visit_date, branch_id=a.branch_id
+           FROM mediflow.appointments a
+           WHERE a.id=$1 AND p.id=a.patient_id
+             AND (p.last_visit IS NULL OR p.last_visit <= a.visit_date)`,
+          [a.id],
         );
+      }
       await notifyPatient(
         c,
         a.patient_id,
