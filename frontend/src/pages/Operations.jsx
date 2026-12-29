@@ -447,7 +447,7 @@ export function Appointments({ data, actions }) {
               </td>
               <td>
                 <div className="row-actions">
-                  {data.role === "doctor" && a.status === "Waiting" && (
+                  {data.role === "doctor" && ["Confirmed", "Waiting"].includes(a.status) && (
                     <button
                       className="text-btn"
                       disabled={data.busy}

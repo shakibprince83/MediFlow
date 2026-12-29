@@ -189,7 +189,10 @@ export function routes(onChange = () => {}) {
       );
       await assigned(c, u, a);
       const allowed = {
-        Confirmed: ["Waiting", "Cancelled"],
+        // An assigned doctor can begin a confirmed visit without reception check-in.
+        Confirmed: u.role === "doctor"
+          ? ["In consultation"]
+          : ["Waiting", "Cancelled"],
         Waiting: ["In consultation", "Cancelled", "No-show"],
         "In consultation": ["Completed"],
       };

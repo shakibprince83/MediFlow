@@ -256,3 +256,31 @@ test("assigned doctor checkout updates the patient's last visit and branch", asy
   assert.equal(rows[0].same_branch, true);
   assert.equal(rows[0].same_date, true);
 });
+test("assigned doctor can start and check out a confirmed booking", async () => {
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
+  const booking = await req("/appointments", "patient", "POST", {
+    patientId: "P-1001", doctorId: "D-001", date, time: "11:15",
+  });
+  assert.equal(booking.status, 200);
+  const appointment = booking.body.id;
+  const forbidden = await req("/appointments/" + appointment + "/status", "patient", "PATCH", {
+    status: "In consultation",
+  });
+  assert.ok([403, 409].includes(forbidden.status));
+  for (const status of ["In consultation", "Completed"]) {
+    const result = await req("/appointments/" + appointment + "/status", "doctor", "PATCH", { status });
+    assert.equal(result.status, 200);
+  }
+  const { rows } = await pool.query(
+    `SELECT a.status, p.branch_id = a.branch_id AS same_branch,
+            p.last_visit = a.visit_date AS same_date
+     FROM mediflow.appointments a JOIN mediflow.patients p ON p.id=a.patient_id
+     WHERE a.id=$1`,
+    [appointment],
+  );
+  assert.equal(rows[0].status, "Completed");
+  assert.equal(rows[0].same_branch, true);
+  assert.equal(rows[0].same_date, true);
+});
