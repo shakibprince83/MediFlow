@@ -280,3 +280,12 @@
 :where([data-theme="dark"]) .danger { color: #ffb4b7; }
 :where([data-theme="dark"]) .side-link.active,
 :where([data-theme="dark"]) .slot.selected { color: #a0e7dc; background: #20453e; }
+
+/* The header used a translucent white background in the light theme. */
+:root[data-theme="dark"] .topbar {
+  background: #17272e;
+  border-bottom-color: var(--line);
+}
+:where([data-theme="dark"]) .popover-item.unread {
+  background: #204039;
+}

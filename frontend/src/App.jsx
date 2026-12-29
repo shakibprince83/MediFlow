@@ -8,7 +8,6 @@ import {
   Navigate,
 } from "react-router-dom";
 import {
-  Bell,
   Menu,
   X,
   ChevronRight,
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 import { Brand } from "./components/UI";
 import ThemeToggle from "./components/ThemeToggle";
+import NotificationPopover from "./components/NotificationPopover";
 import { navigation } from "./data/navigation";
 import { request, socketURL } from "./services/api";
 import { io } from "socket.io-client";
@@ -107,8 +107,10 @@ const permissions = {
   approver: ["/approvals", "/reports", "/notifications"],
 };
 const homeFor = (role) => permissions[role]?.[0] || "/login";
-function Layout({ children, unread, user, logout }) {
-  const allowed = navigation.filter((n) => permissions[user?.role]?.includes(n.path));
+function Layout({ children, notifications, actions, busy, user, logout }) {
+  const allowed = navigation.filter(
+    (n) => n.path !== "/notifications" && permissions[user?.role]?.includes(n.path),
+  );
   const location = useLocation();
   const [open, O] = useState(false);
   useEffect(() => {
@@ -181,14 +183,7 @@ function Layout({ children, unread, user, logout }) {
           </div>
           <div className="top-actions">
             <ThemeToggle />
-            <Link
-              className="icon-btn notification-link"
-              to="/notifications"
-              aria-label={unread + " unread notifications"}
-            >
-              <Bell size={21} />
-              {unread > 0 && <i />}
-            </Link>
+            <NotificationPopover notifications={notifications} actions={actions} busy={busy} />
             {user ? (
               <button
                 className="icon-btn"
@@ -391,7 +386,9 @@ export default function App() {
       return <Navigate to={homeFor(user.role)} replace />;
     return (
       <Layout
-        unread={liveData.notifications.filter((n) => !n.read).length}
+        notifications={liveData.notifications}
+        actions={actions}
+        busy={busy}
         user={user}
         logout={logout}
       >
