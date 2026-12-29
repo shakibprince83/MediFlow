@@ -4,6 +4,8 @@ A multi-branch healthcare and diagnostic center management application built for
 ## Stack
 React / Vite / raw CSS, Express / Node.js, PostgreSQL (Supabase) with parameterized SQL via `pg`, JWT + bcrypt, Socket.IO. No ORM, Tailwind, Docker or microservices.
 
+See the [Technical Documentation](docs/TECHNICAL_DOCUMENTATION.md) for features, the technology stack and local setup.
+
 ## Run locally
 Node.js 20.19+ (22+ recommended). Create a PostgreSQL project in Supabase and follow **[the full Supabase setup guide](docs/SUPABASE_SETUP.md)**. Use the session pooler URI.
 
